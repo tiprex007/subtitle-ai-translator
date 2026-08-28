@@ -41,6 +41,13 @@ class JobOutcome {
 /// Progress callback: [doneChunks], [totalChunks], current [chunkIndex].
 typedef PipelineProgress = void Function(int doneChunks, int totalChunks, int chunkIndex);
 
+/// Per-chunk completion callback used to persist results incrementally.
+typedef ChunkCompleteCallback = Future<void> Function(
+  int chunkIndex,
+  Map<int, String> translations,
+  TokenUsage usage,
+);
+
 /// Translates a subtitle file chunk by chunk, chaining memory forward.
 class TranslationPipeline {
   TranslationPipeline({
@@ -69,6 +76,7 @@ class TranslationPipeline {
     required Glossary glossary,
     Map<int, String> existingTranslations = const {},
     PipelineProgress? onProgress,
+    ChunkCompleteCallback? onChunkComplete,
   }) async {
     final chunks = chunker.chunk(
       subtitle.cues,
@@ -79,16 +87,16 @@ class TranslationPipeline {
     final translations = <int, String>{...existingTranslations};
     var usageAccum = TokenUsage.zero();
     final failedChunks = <int>[];
-    var done = 0;
+    var chunksDone = 0;
 
     for (var ci = 0; ci < chunks.length; ci++) {
       final chunk = chunks[ci];
-      onProgress?.call(done, chunks.length, ci);
+      onProgress?.call(chunksDone, chunks.length, ci);
 
       // Skip chunks fully translated already.
       final missing = chunk.where((c) => translations[c.index] == null).toList();
       if (missing.isEmpty) {
-        done += chunk.length;
+        chunksDone++;
         continue;
       }
 
@@ -125,9 +133,11 @@ class TranslationPipeline {
         memory = _mergeMemory(memory, note);
       }
 
-      done += missing.length;
+      await onChunkComplete?.call(ci, chunkTranslations, chunkOutcome.usage);
+
+      chunksDone++;
     }
-    onProgress?.call(done, chunks.length, chunks.length);
+    onProgress?.call(chunksDone, chunks.length, chunks.length);
 
     final translatedSubtitle = Subtitle(
       cues: [
