@@ -105,7 +105,9 @@ class SubtitleJobRunner implements JobRunner {
     await jobStore.updateChunk(
       record.copyWith(
         status: ChunkStatus.done,
-        translation: jsonEncode(translations),
+        translation: jsonEncode(
+          translations.map((k, v) => MapEntry('$k', v)),
+        ),
         usageJson: usageToJson(usage),
       ),
     );

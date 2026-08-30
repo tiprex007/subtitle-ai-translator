@@ -51,7 +51,7 @@ class JobStore {
             CREATE TABLE chunks (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               job_id INTEGER NOT NULL,
-              index INTEGER NOT NULL,
+              chunk_index INTEGER NOT NULL,
               start_cue INTEGER NOT NULL,
               end_cue INTEGER NOT NULL,
               status TEXT NOT NULL DEFAULT 'pending',
@@ -64,7 +64,7 @@ class JobStore {
             )
           ''');
           await db.execute(
-            'CREATE INDEX idx_chunks_job ON chunks(job_id, index)',
+            'CREATE INDEX idx_chunks_job ON chunks(job_id, chunk_index)',
           );
         },
       ),
@@ -134,7 +134,7 @@ class JobStore {
     for (final c in chunks) {
       batch.insert('chunks', {
         'job_id': jobId,
-        'index': c.index,
+        'chunk_index': c.index,
         'start_cue': c.startCue,
         'end_cue': c.endCue,
         'status': c.status.name,
@@ -155,7 +155,7 @@ class JobStore {
       'chunks',
       where: 'job_id = ?',
       whereArgs: [jobId],
-      orderBy: 'index ASC',
+      orderBy: 'chunk_index ASC',
     );
     return rows.map(_chunkFromRow).toList();
   }
@@ -197,7 +197,7 @@ class JobStore {
     return ChunkRecord(
       id: row['id'] as int,
       jobId: row['job_id'] as int,
-      index: row['index'] as int,
+      index: row['chunk_index'] as int,
       startCue: row['start_cue'] as int,
       endCue: row['end_cue'] as int,
       status: ChunkStatus.values.firstWhere(
