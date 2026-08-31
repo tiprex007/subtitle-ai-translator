@@ -24,6 +24,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   late final TextEditingController _temperature;
   late final TextEditingController _promptRate;
   late final TextEditingController _completionRate;
+  late final TextEditingController _sttModel;
+  late final TextEditingController _sttLanguage;
   late final TextEditingController _glossaryText;
 
   AppSettings _settings = const AppSettings();
@@ -41,6 +43,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _temperature = TextEditingController();
     _promptRate = TextEditingController();
     _completionRate = TextEditingController();
+    _sttModel = TextEditingController();
+    _sttLanguage = TextEditingController();
     _glossaryText = TextEditingController();
     _load();
   }
@@ -56,6 +60,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     _temperature.dispose();
     _promptRate.dispose();
     _completionRate.dispose();
+    _sttModel.dispose();
+    _sttLanguage.dispose();
     _glossaryText.dispose();
     super.dispose();
   }
@@ -75,6 +81,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _temperature.text = settings.temperature.toString();
       _promptRate.text = settings.promptRatePerMillion.toString();
       _completionRate.text = settings.completionRatePerMillion.toString();
+      _sttModel.text = settings.sttModel;
+      _sttLanguage.text = settings.sttLanguage;
       _glossaryText.text = glossary.entries
           .map((e) => '${e.term} = ${e.translation}')
           .join('\n');
@@ -95,6 +103,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
           double.tryParse(_promptRate.text.trim()) ?? 0.0,
       completionRatePerMillion:
           double.tryParse(_completionRate.text.trim()) ?? 0.0,
+      sttModel: _sttModel.text.trim().isEmpty
+          ? 'whisper-1'
+          : _sttModel.text.trim(),
+      sttLanguage: _sttLanguage.text.trim(),
     );
     await widget.settingsStore.saveSettings(settings);
 
@@ -240,6 +252,33 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ),
                         decoration: const InputDecoration(
                           labelText: r'Completion $/1M tokens',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _sectionTitle('Speech-to-text (video/audio)'),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _sttModel,
+                        decoration: const InputDecoration(
+                          labelText: 'STT model',
+                          hintText: 'whisper-1',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: _sttLanguage,
+                        decoration: const InputDecoration(
+                          labelText: 'Language (ISO code)',
+                          hintText: 'en, fa — empty = auto',
                           border: OutlineInputBorder(),
                         ),
                       ),

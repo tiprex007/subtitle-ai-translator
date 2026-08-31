@@ -7,13 +7,14 @@ import 'package:flutter/material.dart';
 import '../../models/app_settings.dart';
 import '../../models/job.dart';
 import '../../services/batch/batch_queue.dart';
-import '../../services/chunker/subtitle_chunker.dart';
+import '../../services/batch/job_skeleton.dart';
+import '../../services/batch/transcription_service.dart';
 import '../../services/storage/job_store.dart';
 import '../../services/storage/settings_store.dart';
-import '../../services/subtitle_parser/srt_parser.dart';
 import 'preview_screen.dart';
 import 'queue_screen.dart';
 import 'settings_screen.dart';
+import 'transcribe_screen.dart';
 
 /// Main screen: pick files, start translation, manage saved jobs.
 class HomeScreen extends StatefulWidget {
@@ -22,11 +23,13 @@ class HomeScreen extends StatefulWidget {
     required this.settingsStore,
     required this.jobStore,
     required this.batchQueue,
+    required this.transcriptionService,
   });
 
   final SettingsStore settingsStore;
   final JobStore jobStore;
   final BatchQueue batchQueue;
+  final TranscriptionService transcriptionService;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -88,7 +91,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // Persist the empty chunk skeleton so resume knows the chunk count.
     for (final job in jobs) {
-      await _persistChunkSkeleton(job);
+      await persistChunkSkeleton(
+        jobStore: widget.jobStore,
+        job: job,
+        settings: _settings,
+      );
     }
 
     if (!mounted) return;
@@ -109,32 +116,18 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Future<void> _persistChunkSkeleton(TranslationJob job) async {
-    try {
-      final content = File(job.sourcePath).readAsStringSync();
-      final subtitle = const SrtParser().parse(content);
-      const chunker = SubtitleChunker();
-      final chunks = chunker.chunk(
-        subtitle.cues,
-        budgetTokens: _settings.maxTokensPerChunk,
-      );
-      final records = <ChunkRecord>[];
-      for (var i = 0; i < chunks.length; i++) {
-        records.add(
-          ChunkRecord(
-            jobId: job.id!,
-            index: i,
-            startCue: chunks[i].first.index,
-            endCue: chunks[i].last.index,
-            status: ChunkStatus.pending,
-            sourceText: chunks[i].map((c) => '${c.index}: ${c.text}').join('\n'),
-          ),
-        );
-      }
-      await widget.jobStore.insertChunks(job.id!, records);
-    } catch (_) {
-      // Parsing a file that is not SRT: keep the job but no skeleton.
-    }
+  Future<void> _openTranscribe() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => TranscribeScreen(
+          settingsStore: widget.settingsStore,
+          jobStore: widget.jobStore,
+          batchQueue: widget.batchQueue,
+          transcriptionService: widget.transcriptionService,
+        ),
+      ),
+    );
+    await _load();
   }
 
   String _formatOf(String path) {
@@ -245,6 +238,31 @@ class _HomeScreenState extends State<HomeScreen> {
                       subtitle: Text(f),
                     ),
                 ],
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Step 3 — Video/audio to subtitles',
+                    style: Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: _openTranscribe,
+                  icon: const Icon(Icons.video_file),
+                  label: const Text('Transcribe video/audio'),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Speech-to-text (e.g. Whisper) then translate to '
+                  '${_settings.targetLanguage}.',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
               ],
             ),
           ),

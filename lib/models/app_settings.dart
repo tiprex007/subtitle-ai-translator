@@ -15,6 +15,8 @@ class AppSettings {
     this.requestTimeoutSeconds = 120,
     this.promptRatePerMillion = 0.0,
     this.completionRatePerMillion = 0.0,
+    this.sttModel = 'whisper-1',
+    this.sttLanguage = '',
   });
 
   final String baseUrl;
@@ -29,6 +31,12 @@ class AppSettings {
   final int requestTimeoutSeconds;
   final double promptRatePerMillion;
   final double completionRatePerMillion;
+
+  /// Speech-to-text model used by the video/audio transcribe flow.
+  final String sttModel;
+
+  /// Optional ISO 639-1 code for speech-to-text; empty means auto-detect.
+  final String sttLanguage;
 
   bool get isConfigured =>
       baseUrl.isNotEmpty && apiKey.isNotEmpty && model.isNotEmpty;
@@ -46,6 +54,8 @@ class AppSettings {
     int? requestTimeoutSeconds,
     double? promptRatePerMillion,
     double? completionRatePerMillion,
+    String? sttModel,
+    String? sttLanguage,
   }) {
     return AppSettings(
       baseUrl: baseUrl ?? this.baseUrl,
@@ -64,6 +74,8 @@ class AppSettings {
           promptRatePerMillion ?? this.promptRatePerMillion,
       completionRatePerMillion:
           completionRatePerMillion ?? this.completionRatePerMillion,
+      sttModel: sttModel ?? this.sttModel,
+      sttLanguage: sttLanguage ?? this.sttLanguage,
     );
   }
 
@@ -80,6 +92,8 @@ class AppSettings {
         'requestTimeoutSeconds': requestTimeoutSeconds,
         'promptRatePerMillion': promptRatePerMillion,
         'completionRatePerMillion': completionRatePerMillion,
+        'sttModel': sttModel,
+        'sttLanguage': sttLanguage,
       };
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
@@ -99,6 +113,8 @@ class AppSettings {
           (json['promptRatePerMillion'] as num?)?.toDouble() ?? 0.0,
       completionRatePerMillion:
           (json['completionRatePerMillion'] as num?)?.toDouble() ?? 0.0,
+      sttModel: json['sttModel'] as String? ?? 'whisper-1',
+      sttLanguage: json['sttLanguage'] as String? ?? '',
     );
   }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'services/batch/batch_queue.dart';
+import 'services/batch/transcription_service.dart';
 import 'services/storage/job_store.dart';
 import 'services/storage/settings_store.dart';
 import 'ui/screens/home_screen.dart';
@@ -12,11 +13,13 @@ class SubtitleAiApp extends StatelessWidget {
     required this.settingsStore,
     required this.jobStore,
     required this.batchQueue,
+    required this.transcriptionService,
   });
 
   final SettingsStore settingsStore;
   final JobStore jobStore;
   final BatchQueue batchQueue;
+  final TranscriptionService transcriptionService;
 
   @override
   Widget build(BuildContext context) {
@@ -41,6 +44,7 @@ class SubtitleAiApp extends StatelessWidget {
         settingsStore: settingsStore,
         jobStore: jobStore,
         batchQueue: batchQueue,
+        transcriptionService: transcriptionService,
       ),
     );
   }

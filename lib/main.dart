@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'app.dart';
 import 'services/batch/batch_queue.dart';
 import 'services/batch/subtitle_job_runner.dart';
+import 'services/batch/transcription_service.dart';
 import 'services/llm/openai_compatible_client.dart';
 import 'services/storage/job_store.dart';
 import 'services/storage/settings_store.dart';
+import 'services/stt/whisper_client.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -24,12 +26,23 @@ Future<void> main() async {
       ),
     ),
   );
+  final transcriptionService = TranscriptionService(
+    settingsStore: settingsStore,
+    jobStore: jobStore,
+    createWhisperClient: (settings) => WhisperClient(
+      baseUrl: settings.baseUrl,
+      apiKey: settings.apiKey,
+      timeout: const Duration(seconds: 300),
+      maxRetries: settings.maxRetries,
+    ),
+  );
 
   runApp(
     SubtitleAiApp(
       settingsStore: settingsStore,
       jobStore: jobStore,
       batchQueue: batchQueue,
+      transcriptionService: transcriptionService,
     ),
   );
 }
