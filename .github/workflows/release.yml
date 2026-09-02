@@ -32,13 +32,6 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - name: Diagnose manifest before build
-        run: |
-          pwd
-          ls -la android/app/src/main/AndroidManifest.xml
-          grep -A3 -B1 flutterEmbedding android/app/src/main/AndroidManifest.xml || echo "NO flutterEmbedding in main manifest"
-          git status --short
-          git log --oneline -1
       - run: flutter build apk --release --split-per-abi
       - uses: actions/upload-artifact@v4
         with:
