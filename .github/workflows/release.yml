@@ -72,10 +72,14 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter build windows --release
+      - name: Bundle Windows
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path build/windows/x64/runner/Release/* -DestinationPath dist/subtitle-ai-translator-windows.zip
       - uses: actions/upload-artifact@v4
         with:
           name: windows-bundle
-          path: build/windows/x64/runner/Release
+          path: dist/*
 
   build-macos:
     needs: analyze-test
@@ -88,10 +92,14 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: flutter build macos --release
+      - name: Bundle macOS
+        run: |
+          mkdir -p dist
+          cd build/macos/Build/Products/Release && zip -r -q ../../../../../dist/subtitle-ai-translator-macos.zip .
       - uses: actions/upload-artifact@v4
         with:
           name: macos-bundle
-          path: build/macos/Build/Products/Release
+          path: dist/*
 
   publish-release:
     needs: [build-android, build-linux, build-windows, build-macos]
