@@ -30,6 +30,31 @@ class SubtitleJobRunner implements JobRunner {
 
   @override
   Future<String> run(TranslationJob job, ValueChanged<JobProgress> onProgress) async {
+    if (job.id != null) {
+      await jobStore.updateJobStatus(job.id!, JobStatus.running);
+    }
+    try {
+      final outputPath = await _translate(job, onProgress);
+      if (job.id != null) {
+        await jobStore.updateJobStatus(job.id!, JobStatus.done);
+      }
+      return outputPath;
+    } catch (_) {
+      if (job.id != null) {
+        try {
+          await jobStore.updateJobStatus(job.id!, JobStatus.failed);
+        } catch (_) {
+          // Persisting the failure is best-effort.
+        }
+      }
+      rethrow;
+    }
+  }
+
+  Future<String> _translate(
+    TranslationJob job,
+    ValueChanged<JobProgress> onProgress,
+  ) async {
     final settings = await settingsStore.loadSettings();
     if (!settings.isConfigured) {
       throw const LlmNotConfiguredException();

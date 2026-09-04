@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../models/job.dart';
 import '../../models/subtitle.dart';
 import '../../services/batch/batch_queue.dart';
+import '../../services/platform/subtitle_file_ops.dart';
 import '../../services/storage/job_store.dart';
 import '../../services/storage/settings_store.dart';
 import '../../services/subtitle_parser/srt_parser.dart';
@@ -34,6 +35,7 @@ class _PreviewScreenState extends State<PreviewScreen> {
   late final List<TextEditingController> _controllers;
   late Subtitle _subtitle;
   bool _loaded = false;
+  bool _busy = false;
   String _error = '';
 
   @override
@@ -98,7 +100,49 @@ class _PreviewScreenState extends State<PreviewScreen> {
     }
   }
 
-  Future<void> _saveToFile() async {
+  Future<void> _saveToLocation() async {
+    final content = _buildOutput();
+    final name = _suggestedName();
+    if (mounted) setState(() => _busy = true);
+    try {
+      final saved = await saveSubtitleToLocation(
+        name: name,
+        content: content,
+      );
+      if (!mounted) return;
+      if (saved == null) {
+        _showSnack('Save cancelled.');
+      } else {
+        _showSnack('Saved to $saved');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      _showSnack('Could not save: $e');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _share() async {
+    final content = _buildOutput();
+    if (!mounted) return;
+    try {
+      await shareSubtitleFile(name: _suggestedName(), content: content);
+    } catch (e) {
+      if (!mounted) return;
+      _showSnack('Could not share: $e');
+    }
+  }
+
+  String _suggestedName() {
+    final name = widget.job.title;
+    final dot = name.lastIndexOf('.');
+    final base = dot > 0 ? name.substring(0, dot) : name;
+    return '$base.translated.srt';
+  }
+
+  /// Serialises the current on-screen translations to an SRT document.
+  String _buildOutput() {
     final cues = <SubtitleCue>[];
     for (var i = 0; i < _subtitle.cues.length; i++) {
       final cue = _subtitle.cues[i];
@@ -107,23 +151,14 @@ class _PreviewScreenState extends State<PreviewScreen> {
         translation: text.isEmpty ? null : text,
       ));
     }
-    final output = const SrtWriter()
+    return const SrtWriter()
         .build(Subtitle(cues: cues), useTranslations: true);
-    final path = _outputPath(widget.job.sourcePath);
-    await File(path).writeAsString(output);
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Saved to $path')),
-    );
   }
 
-  String _outputPath(String sourcePath) {
-    final file = File(sourcePath);
-    final dir = file.parent.path;
-    final name = file.uri.pathSegments.last;
-    final base =
-        name.contains('.') ? name.substring(0, name.lastIndexOf('.')) : name;
-    return '$dir/$base.translated.srt';
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _resume() async {
@@ -145,10 +180,16 @@ class _PreviewScreenState extends State<PreviewScreen> {
       appBar: AppBar(
         title: Text(widget.job.title),
         actions: [
+          if (supportsSystemShare)
+            IconButton(
+              tooltip: 'Share subtitle',
+              icon: const Icon(Icons.share),
+              onPressed: (_loaded && !_busy) ? _share : null,
+            ),
           IconButton(
-            tooltip: 'Save .srt',
+            tooltip: 'Save subtitle as…',
             icon: const Icon(Icons.save_alt),
-            onPressed: _loaded ? _saveToFile : null,
+            onPressed: (_loaded && !_busy) ? _saveToLocation : null,
           ),
           IconButton(
             tooltip: 'Resume translation',

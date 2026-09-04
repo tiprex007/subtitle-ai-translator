@@ -13,6 +13,7 @@ class JobProgress {
     this.totalChunks = 0,
     this.currentChunk = 0,
     this.error,
+    this.outputPath,
   });
 
   final int jobId;
@@ -22,6 +23,9 @@ class JobProgress {
   final int totalChunks;
   final int currentChunk;
   final String? error;
+
+  /// Absolute path of the translated file, set once a job finishes.
+  final String? outputPath;
 
   double get fraction {
     if (totalChunks == 0) return 0;
@@ -34,6 +38,7 @@ class JobProgress {
     int? totalChunks,
     int? currentChunk,
     String? error,
+    String? outputPath,
   }) {
     return JobProgress(
       jobId: jobId,
@@ -43,6 +48,7 @@ class JobProgress {
       totalChunks: totalChunks ?? this.totalChunks,
       currentChunk: currentChunk ?? this.currentChunk,
       error: error ?? this.error,
+      outputPath: outputPath ?? this.outputPath,
     );
   }
 }
@@ -87,11 +93,12 @@ class BatchQueue extends ChangeNotifier {
       _progress[i] = p.copyWith(status: JobStatus.running);
       notifyListeners();
       try {
-        await runner.run(job, (update) {
+        final outputPath = await runner.run(job, (update) {
           _progress[i] = update.copyWith(status: JobStatus.running);
           notifyListeners();
         });
-        _progress[i] = _progress[i].copyWith(status: JobStatus.done);
+        _progress[i] = _progress[i]
+            .copyWith(status: JobStatus.done, outputPath: outputPath);
       } catch (e) {
         _progress[i] = _progress[i]
             .copyWith(status: JobStatus.failed, error: e.toString());

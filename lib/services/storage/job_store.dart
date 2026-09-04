@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import '../../models/job.dart';
@@ -26,6 +28,8 @@ class JobStore {
     if (Platform.isLinux || Platform.isWindows || Platform.isMacOS) {
       sqfliteFfiInit();
       databaseFactory = databaseFactoryFfi;
+    } else {
+      databaseFactory = sqflite.databaseFactorySqflitePlugin;
     }
     final path = _databasePath ??
         p.join(await _defaultDir(), 'subtitle_translator.db');
@@ -72,8 +76,17 @@ class JobStore {
   }
 
   Future<String> _defaultDir() async {
-    final home = Platform.environment['HOME'] ?? '.';
-    final dir = Directory(p.join(home, '.subtitle_ai_translator'));
+    try {
+      final support = await getApplicationSupportDirectory();
+      return await _ensureDir(p.join(support.path, 'subtitle_ai_translator'));
+    } catch (_) {
+      final home = Platform.environment['HOME'] ?? '.';
+      return _ensureDir(p.join(home, '.subtitle_ai_translator'));
+    }
+  }
+
+  Future<String> _ensureDir(String path) async {
+    final dir = Directory(path);
     if (!dir.existsSync()) {
       dir.createSync(recursive: true);
     }

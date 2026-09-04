@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../../models/job.dart';
 import '../../services/batch/batch_queue.dart';
+import '../../services/platform/subtitle_file_ops.dart';
 
 /// Live progress screen for the running batch queue.
 class QueueScreen extends StatefulWidget {
@@ -41,7 +44,7 @@ class _QueueScreenState extends State<QueueScreen> {
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => QueueResultScreen(jobs: widget.jobs),
+        builder: (_) => QueueResultScreen(results: widget.batchQueue.progress),
       ),
     );
   }
@@ -163,13 +166,52 @@ class _JobProgressTile extends StatelessWidget {
 
 /// Screen shown after the batch finishes, summarizing each job.
 class QueueResultScreen extends StatelessWidget {
-  const QueueResultScreen({super.key, required this.jobs});
+  const QueueResultScreen({super.key, required this.results});
 
-  final List<TranslationJob> jobs;
+  final List<JobProgress> results;
+
+  Future<void> _saveToLocation(BuildContext context, JobProgress result) async {
+    final path = result.outputPath;
+    if (path == null) return;
+    try {
+      final file = File(path);
+      final content = await file.readAsString();
+      final saved = await saveSubtitleToLocation(
+        name: file.uri.pathSegments.last,
+        content: content,
+      );
+      if (!context.mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.showSnackBar(SnackBar(
+        content: Text(saved == null ? 'Save cancelled.' : 'Saved to $saved'),
+      ));
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not save: $e')));
+    }
+  }
+
+  Future<void> _share(BuildContext context, JobProgress result) async {
+    final path = result.outputPath;
+    if (path == null) return;
+    try {
+      final file = File(path);
+      final content = await file.readAsString();
+      await shareSubtitleFile(
+        name: file.uri.pathSegments.last,
+        content: content,
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('Could not share: $e')));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final done = jobs.where((j) => j.status == JobStatus.done).length;
+    final done = results.where((r) => r.status == JobStatus.done).length;
     return Scaffold(
       appBar: AppBar(title: const Text('Batch finished')),
       body: ListView(
@@ -178,21 +220,52 @@ class QueueResultScreen extends StatelessWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.summarize),
-              title: Text('$done of ${jobs.length} translated'),
+              title: Text('$done of ${results.length} translated'),
             ),
           ),
           const SizedBox(height: 8),
-          for (final job in jobs)
-            ListTile(
-              leading: Icon(
-                job.status == JobStatus.done ? Icons.check_circle : Icons.error,
-                color: job.status == JobStatus.done ? Colors.green : Colors.red,
-              ),
-              title: Text(job.title),
-              subtitle: Text(
-                job.status == JobStatus.done
-                    ? 'Translated. Check the .translated.srt file next to the source.'
-                    : 'Failed to translate.',
+          for (final result in results)
+            Card(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ListTile(
+                    leading: Icon(
+                      result.status == JobStatus.done
+                          ? Icons.check_circle
+                          : Icons.error,
+                      color: result.status == JobStatus.done
+                          ? Colors.green
+                          : Colors.red,
+                    ),
+                    title: Text(result.title),
+                    subtitle: Text(
+                      result.status == JobStatus.done
+                          ? 'Translated. Check the .translated.srt file next to the source.'
+                          : result.error ?? 'Failed to translate.',
+                    ),
+                  ),
+                  if (result.status == JobStatus.done &&
+                      result.outputPath != null)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 8, bottom: 4),
+                      child: Wrap(
+                        children: [
+                          TextButton.icon(
+                            onPressed: () => _saveToLocation(context, result),
+                            icon: const Icon(Icons.save_alt, size: 18),
+                            label: const Text('Save to…'),
+                          ),
+                          if (supportsSystemShare)
+                            TextButton.icon(
+                              onPressed: () => _share(context, result),
+                              icon: const Icon(Icons.share, size: 18),
+                              label: const Text('Share'),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
               ),
             ),
         ],
