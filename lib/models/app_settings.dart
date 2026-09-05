@@ -1,11 +1,20 @@
 import 'dart:convert';
 
+/// Default endpoint for OpenAI-compatible providers.
+const String defaultBaseUrl = 'https://openrouter.ai/api/v1';
+
+/// Default free model known to translate well into Persian. Free endpoints
+/// are occasionally rate-limited upstream, so several API keys can be added
+/// in Settings to rotate around limits.
+const String defaultModel = 'minimax/minimax-m3:free';
+
 /// Application settings for API access and translation behaviour.
 class AppSettings {
   const AppSettings({
-    this.baseUrl = '',
+    this.baseUrl = defaultBaseUrl,
     this.apiKey = '',
-    this.model = '',
+    this.apiKeys = const [],
+    this.model = defaultModel,
     this.sourceLanguage = '',
     this.targetLanguage = 'fa',
     this.maxTokensPerChunk = 1000,
@@ -38,12 +47,33 @@ class AppSettings {
   /// Optional ISO 639-1 code for speech-to-text; empty means auto-detect.
   final String sttLanguage;
 
+  /// All configured API keys for the provider, in priority order. [apiKey]
+  /// mirrors the first key so existing single-key code keeps working.
+  final List<String> apiKeys;
+
   bool get isConfigured =>
       baseUrl.isNotEmpty && apiKey.isNotEmpty && model.isNotEmpty;
+
+  /// Ordered, de-duplicated list of usable keys (falls back to [apiKey]).
+  List<String> get allKeys {
+    final seen = <String>{};
+    final result = <String>[];
+    void push(String raw) {
+      final k = raw.trim();
+      if (k.isNotEmpty && seen.add(k)) result.add(k);
+    }
+
+    push(apiKey);
+    for (final k in apiKeys) {
+      push(k);
+    }
+    return result;
+  }
 
   AppSettings copyWith({
     String? baseUrl,
     String? apiKey,
+    List<String>? apiKeys,
     String? model,
     String? sourceLanguage,
     String? targetLanguage,
@@ -57,9 +87,19 @@ class AppSettings {
     String? sttModel,
     String? sttLanguage,
   }) {
+    var keys = apiKeys;
+    if (keys == null && apiKey != null) {
+      keys = [apiKey];
+    }
+    keys ??= allKeys;
+    keys = keys
+        .map((k) => k.trim())
+        .where((k) => k.isNotEmpty)
+        .toList(growable: false);
     return AppSettings(
       baseUrl: baseUrl ?? this.baseUrl,
-      apiKey: apiKey ?? this.apiKey,
+      apiKey: keys.isNotEmpty ? keys.first : '',
+      apiKeys: keys,
       model: model ?? this.model,
       sourceLanguage: sourceLanguage ?? this.sourceLanguage,
       targetLanguage: targetLanguage ?? this.targetLanguage,
@@ -79,30 +119,53 @@ class AppSettings {
     );
   }
 
-  Map<String, dynamic> toJson() => {
-        'baseUrl': baseUrl,
-        'apiKey': apiKey,
-        'model': model,
-        'sourceLanguage': sourceLanguage,
-        'targetLanguage': targetLanguage,
-        'maxTokensPerChunk': maxTokensPerChunk,
-        'modelContextTokens': modelContextTokens,
-        'temperature': temperature,
-        'maxRetries': maxRetries,
-        'requestTimeoutSeconds': requestTimeoutSeconds,
-        'promptRatePerMillion': promptRatePerMillion,
-        'completionRatePerMillion': completionRatePerMillion,
-        'sttModel': sttModel,
-        'sttLanguage': sttLanguage,
-      };
+  Map<String, dynamic> toJson() {
+    final keys = allKeys;
+    return {
+      'baseUrl': baseUrl,
+      'apiKey': keys.isNotEmpty ? keys.first : '',
+      'apiKeys': keys,
+      'model': model,
+      'sourceLanguage': sourceLanguage,
+      'targetLanguage': targetLanguage,
+      'maxTokensPerChunk': maxTokensPerChunk,
+      'modelContextTokens': modelContextTokens,
+      'temperature': temperature,
+      'maxRetries': maxRetries,
+      'requestTimeoutSeconds': requestTimeoutSeconds,
+      'promptRatePerMillion': promptRatePerMillion,
+      'completionRatePerMillion': completionRatePerMillion,
+      'sttModel': sttModel,
+      'sttLanguage': sttLanguage,
+    };
+  }
+
+  /// A value is "missing" when not present or blank, so the OpenRouter
+  /// defaults (base URL and model) are applied even for installs that
+  /// previously stored empty settings.
+  static String _defaulted(dynamic raw, String fallback) {
+    final value = raw as String? ?? '';
+    return value.trim().isEmpty ? fallback : value.trim();
+  }
 
   factory AppSettings.fromJson(Map<String, dynamic> json) {
+    final storedKeys = json['apiKeys'];
+    List<String> keys = const [];
+    if (storedKeys is List) {
+      keys = storedKeys
+          .map((k) => k.toString().trim())
+          .where((k) => k.isNotEmpty)
+          .toList(growable: false);
+    }
+    final legacy = (json['apiKey'] as String? ?? '').trim();
+    if (keys.isEmpty && legacy.isNotEmpty) keys = [legacy];
     return AppSettings(
-      baseUrl: json['baseUrl'] as String? ?? '',
-      apiKey: json['apiKey'] as String? ?? '',
-      model: json['model'] as String? ?? '',
+      baseUrl: _defaulted(json['baseUrl'], defaultBaseUrl),
+      apiKey: keys.isNotEmpty ? keys.first : '',
+      apiKeys: keys,
+      model: _defaulted(json['model'], defaultModel),
       sourceLanguage: json['sourceLanguage'] as String? ?? '',
-      targetLanguage: json['targetLanguage'] as String? ?? 'fa',
+      targetLanguage: _defaulted(json['targetLanguage'], 'fa'),
       maxTokensPerChunk: json['maxTokensPerChunk'] as int? ?? 1000,
       modelContextTokens: json['modelContextTokens'] as int? ?? 8000,
       temperature: (json['temperature'] as num?)?.toDouble() ?? 0.3,

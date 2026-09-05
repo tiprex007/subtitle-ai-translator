@@ -73,7 +73,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     setState(() {
       _settings = settings;
       _baseUrl.text = settings.baseUrl;
-      _apiKey.text = settings.apiKey;
+      _apiKey.text = settings.allKeys.join('\n');
       _model.text = settings.model;
       _sourceLang.text = settings.sourceLanguage;
       _targetLang.text = settings.targetLanguage;
@@ -91,9 +91,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Future<void> _save() async {
+    final keys = _apiKey.text
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList(growable: false);
     final settings = _settings.copyWith(
       baseUrl: _baseUrl.text.trim(),
-      apiKey: _apiKey.text.trim(),
+      apiKeys: keys,
       model: _model.text.trim(),
       sourceLanguage: _sourceLang.text.trim(),
       targetLanguage: _targetLang.text.trim(),
@@ -159,8 +164,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 TextField(
                   controller: _apiKey,
                   obscureText: true,
+                  maxLines: 4,
+                  minLines: 2,
+                  keyboardType: TextInputType.multiline,
                   decoration: const InputDecoration(
-                    labelText: 'API key',
+                    labelText: 'API keys (one per line)',
+                    helperText:
+                        'Add several keys for the same provider; they are '
+                        'rotated automatically when one is rate-limited.',
                     border: OutlineInputBorder(),
                   ),
                 ),

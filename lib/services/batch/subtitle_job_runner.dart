@@ -7,7 +7,7 @@ import '../../models/app_settings.dart';
 import '../../models/job.dart';
 import '../../models/subtitle.dart';
 import '../chunker/subtitle_chunker.dart';
-import '../llm/openai_compatible_client.dart';
+import '../llm/llm_client.dart';
 import '../pipeline/translation_pipeline.dart';
 import '../storage/job_store.dart';
 import '../storage/settings_store.dart';
@@ -26,7 +26,7 @@ class SubtitleJobRunner implements JobRunner {
 
   final JobStore jobStore;
   final SettingsStore settingsStore;
-  final OpenAiCompatibleClient Function(AppSettings settings) createClient;
+  final LlmClient Function(AppSettings settings) createClient;
 
   @override
   Future<String> run(TranslationJob job, ValueChanged<JobProgress> onProgress) async {
